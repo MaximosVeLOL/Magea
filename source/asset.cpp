@@ -1,8 +1,8 @@
-#include <asset.hpp>
+#include <magea/asset.hpp>
 #include <core/renderer.hpp>
 #include <core/audio.hpp>
-#include <sprite.hpp>
-#include <comopt.hpp>
+#include <magea/sprite.hpp>
+#include <magea/comopt.hpp>
 
 #ifdef CO_O_MULTI_THREADING
 #include <thread>
@@ -123,7 +123,7 @@ namespace Asset {
 			*pOutput = nullptr;
 			return false;
 		}
-#ifdef CO_O_MULTI_THREADING
+#if CO_O_MULTI_THREADING == 1
 		//This has the potential to cause some issues, as it accesses invalid memory addresses
 		std::thread t(AssetLoader, pOutput, f);
 		t.detach();

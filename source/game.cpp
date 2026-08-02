@@ -1,15 +1,15 @@
-#include <game.hpp>
+#include <magea/game.hpp>
 
 //For definitions
-#include <object.h>
-#include <asset.hpp>
-#include <world.h>
+#include <magea/object.hpp>
+#include <magea/asset.hpp>
+#include <magea/world.hpp>
 #include <core/input.hpp>
 
 
-#include <filesystem>
+//#include <filesystem>
 
-#include <comopt.hpp>
+#include <magea/comopt.hpp>
 
 namespace Game {
 
@@ -27,7 +27,7 @@ namespace Game {
 		gGame.Init = (bool(*)())SDL_LoadFunction(gGameDLL, "Init");
 		//gGame.CreateInstance = (Object*(*)(u8))SDL_LoadFunction(gGameDLL, "CreateInstance");
 		//gGame.GetObjectByName = (Object*(*)(const char*))SDL_LoadFunction(gGameDLL, "GetObjectByName");
-		gGame.GetEngineFunctions = (EngineFunctions * (*)())SDL_LoadFunction(gGameDLL, "GetEngineFunctions");
+		gGame.GetEngineFunctions = (API * (*)())SDL_LoadFunction(gGameDLL, "GetEngineFunctions");
 		gGame.GetExpectedEngineVersion = (u8(*)())SDL_LoadFunction(gGameDLL, "GetExpectedEngineVersion");
 		gGame.Unload = (void(*)())SDL_LoadFunction(gGameDLL, "Unload");
 
@@ -40,8 +40,11 @@ namespace Game {
 		}
 
 
-		EngineFunctions* f = gGame.GetEngineFunctions();
+		API* f = gGame.GetEngineFunctions();
 		f->Log = Log;
+
+		f->format = format;
+		
 		f->Asset_Request = Asset::Request;
 		f->World_AddInstance = World::AddObject;
 		f->AL_BasicAsset = Asset::AL_BasicAsset;
@@ -57,6 +60,8 @@ namespace Game {
 		f->Audio_StopChannel = Audio::StopChannel;
 		f->Audio_PlayMusic = Audio::PlayMusic;
 		f->Audio_StopMusic = Audio::StopMusic;
+
+		return true;
 #endif
 	}
 
@@ -96,6 +101,7 @@ namespace Game {
 	}
 
 	void Unload() {
+		gGame.Unload();
 		SDL_UnloadObject(gGameDLL);
 	}
 
@@ -123,7 +129,10 @@ namespace Game {
 	}
 
 	Object* CreateInstanceByName(const char* pName) {
-		Object* (*content)() = (Object * (*)())SDL_LoadFunction(gGameDLL, pName);
+		char* realName = format("%sExt", pName);
+		
+		Object* (*content)() = (Object * (*)())SDL_LoadFunction(gGameDLL, realName);
+		delete[] realName;
 		if (!content) return nullptr;
 		return content();
 	}

@@ -1,0 +1,17 @@
+C:/source/Magea/build/CMakeFiles/Magea.dir
+C:/source/Magea/build/CMakeFiles/edit_cache.dir
+C:/source/Magea/build/CMakeFiles/rebuild_cache.dir
+C:/source/Magea/build/vendored/SDL/CMakeFiles/SDL3-shared.dir
+C:/source/Magea/build/vendored/SDL/CMakeFiles/SDL3_test.dir
+C:/source/Magea/build/vendored/SDL/CMakeFiles/SDL_uclibc.dir
+C:/source/Magea/build/vendored/SDL/CMakeFiles/edit_cache.dir
+C:/source/Magea/build/vendored/SDL/CMakeFiles/rebuild_cache.dir
+C:/source/Magea/build/vendored/SDL_mixer/CMakeFiles/SDL3_mixer-shared.dir
+C:/source/Magea/build/vendored/SDL_mixer/CMakeFiles/edit_cache.dir
+C:/source/Magea/build/vendored/SDL_mixer/CMakeFiles/rebuild_cache.dir
+C:/source/Magea/build/core/CMakeFiles/core.dir
+C:/source/Magea/build/core/CMakeFiles/edit_cache.dir
+C:/source/Magea/build/core/CMakeFiles/rebuild_cache.dir
+C:/source/Magea/build/gui/CMakeFiles/MGUI.dir
+C:/source/Magea/build/gui/CMakeFiles/edit_cache.dir
+C:/source/Magea/build/gui/CMakeFiles/rebuild_cache.dir

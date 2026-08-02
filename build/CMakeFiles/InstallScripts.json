@@ -1,0 +1,11 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/source/Magea/build/cmake_install.cmake",
+		"C:/source/Magea/build/vendored/SDL/cmake_install.cmake",
+		"C:/source/Magea/build/vendored/SDL_mixer/cmake_install.cmake",
+		"C:/source/Magea/build/core/cmake_install.cmake",
+		"C:/source/Magea/build/gui/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

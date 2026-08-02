@@ -1,4 +1,4 @@
-#include <developer.hpp>
+#include <magea/developer.hpp>
 
 #include <core/file.hpp>
 
@@ -9,7 +9,7 @@
 //Built ins
 #include <core/renderer.hpp>
 #include <core/input.hpp>
-#include <world.h>
+#include <magea/world.hpp>
 
 
 #include <mgui/handler.hpp>
@@ -36,6 +36,12 @@ namespace Developer {
 		u8 id = 0; //The name's index in the definitions
 	};
 	
+	void mguiMainButtonResetClicked();
+
+	void mguiMainEnumModeOnSelect(u8, u8);
+
+	void mguiMainButtonTestClicked();
+
 	class tEditor : public Tool {
 	public:
 		Screen* mScreenMain = nullptr;
@@ -52,6 +58,13 @@ namespace Developer {
 			EditorObject createdObjects[World::OBJECT_MAX];
 			u8 objectCount = 0;
 			u8 curDef = 0;
+
+			void reset() {
+				for (u8 i = 0; i < objectCount;i++) {
+					createdObjects[i] = {{0}, 0};
+				}
+				objectCount = 0;
+			}
 		} mModeObject;
 
 		void OnLoad() override {
@@ -125,7 +138,10 @@ namespace Developer {
 				"Object Placement",
 				"Collision Placement"
 			};
-			mScreenMain->AddWidget(new wEnum({ 20, 40, 100, 20 }, modeStrings, 2, 20));
+			mScreenMain->AddWidget(new wEnum({ 20, 40, 100, 20 }, modeStrings, 2, 20, mguiMainEnumModeOnSelect));
+
+			mScreenMain->AddWidget(new wButton(RRect{20, 200, 100, 20}, mguiMainButtonResetClicked, "Reset Objects"));
+			mScreenMain->AddWidget(new wButton(RRect{ 20, 240, 100, 20 }, mguiMainButtonTestClicked, "Test in-game"));
 		}
 
 		void Update() override {
@@ -133,46 +149,120 @@ namespace Developer {
 			mScreenMain->UpdateAndRender();
 			static u8 prevMouseState = 0;
 			Definition& d = mDefs[mModeObject.curDef];
-			Render::Text({ 20, 120 }, "Mode: %d", mMode);
+			Render::Text({ 20, 120 }, "Mode: %d", (int)mMode);
 			Render::Text({ 20, 140 }, "Current Object: %s", d.name);
 
-			if (mScreenMain->mMouseOverWidget) return;
-			switch (mMode) {
-			case 0:
-				RRect curObject = RRect{ static_cast<u16>(Input::gMouseState.x), static_cast<u16>(Input::gMouseState.y), d.width, d.height };
-				Render::FillRect(curObject, Render::Color{ 0, 255, 0 });
-				if (Input::gMouseState.state == SDL_BUTTON_LEFT && prevMouseState == 0) {
-					if (mModeObject.objectCount + 1 >= World::OBJECT_MAX) {
-						Log("Object limit reached!");
-						return;
+			if (!mScreenMain->mMouseOverWidget) {
+				switch (mMode) {
+				case 0:
+					RRect curObject = RRect{ static_cast<s16>(Input::gMouseState.x), static_cast<s16>(Input::gMouseState.y), d.width, d.height };
+					Render::FillRect(curObject, Render::Color{ 0, 255, 0 });
+					if (Input::gMouseState.state == SDL_BUTTON_LEFT && prevMouseState == 0) {
+						if (mModeObject.objectCount + 1 >= World::OBJECT_MAX) {
+							Log("Object limit reached!");
+							return;
+						}
+						mModeObject.createdObjects[mModeObject.objectCount++] = { curObject, mModeObject.curDef };
 					}
-					mModeObject.createdObjects[mModeObject.objectCount++] = { curObject, mModeObject.curDef};
-				}
-				if (Input::GetBindingWentDown("dev_editor_export")) {
-					File pOutput("_dev/worldspacetest.ws", "w");
-					if (!pOutput.IsOpen())
-						return;
-					char header[] = { 'w', 'o', 'r', 'd' };
-					pOutput.Write(header, 4);
-					pOutput.Write(&mModeObject.objectCount, 1);
-					for (u8 i = 0; i < mModeObject.objectCount;i++) {
-						//Should be 8 bytes
-						pOutput.Write(&mModeObject.createdObjects[i].position, 2);
-						pOutput.Write(mDefs[mModeObject.createdObjects[i].id].name, SDL_strlen(mDefs[mModeObject.createdObjects[i].id].name));
-						pOutput.Write<u8>(0xFF);
+					if (Input::GetBindingWentDown("dev_editor_export")) {
+						uExportWS();
+					}
+					else if (Input::GetBindingWentDown("dev_editor_import")) {
+						File pInput("_dev/worldspacetest.ws", "r");
+						if (!pInput.IsOpen())
+							return;
+						char* header = (char*)pInput.Read(4);
+						if (header[0] != 'w' || header[1] != 'o' || header[2] != 'r' || header[3] != 'd') {
+							Log("Unexpected header!");
+							pInput.Close();
+							return;
+						}
+						delete[] header;
+						mModeObject.objectCount = pInput.Read<u8>();
+						RRect* temp = nullptr;
+						char readName[32] = "!";
+						u8 readIndex = 0;
+						char read = 0;
+
+						u8 d;
+						u8 defAmount = (sizeof(mDefs) / 8);
+						
+						u8 strLen = 0;
+						for (u8 i = 0; i < mModeObject.objectCount;i++) {
+							temp = reinterpret_cast<RRect*>(pInput.Read(8));
+							mModeObject.createdObjects[i].position = *temp;
+							delete temp;
+							strLen = pInput.Read<u8>();
+
+							//The null terminated string
+							char* readName = new char[strLen + 1];
+							//The read file
+							char* readString = (char*)pInput.Read(strLen);
+							SDL_strlcpy(readName, readString, strLen + 1);
+
+							for (d = 0; d < defAmount;d++) {
+								if (SDL_strcmp(mDefs[d].name, readName) == 0) {
+									mModeObject.createdObjects[i].id = d;
+									break;
+								}
+							}
+							delete[] readName;
+							delete[] readString;
+							if (d == defAmount) {
+								throw("Failed to find object definition!");
+							}
+						}
+						pInput.Close();
 					}
 
+					break;
+				}
+				Render::Text({ (s16)Input::gMouseState.x, static_cast<s16>(Input::gMouseState.y - 8) }, "(%hu, %hu)", Input::gMouseState.x, Input::gMouseState.y);
 
-					pOutput.Close();
-				}
-				for (u8 i = 0; i < mModeObject.objectCount;i++) {
-					Render::FillRect(mModeObject.createdObjects[i].position, { 0, 144, 0 });
-				}
-				break;
 			}
+
+			for (u8 i = 0; i < mModeObject.objectCount;i++) {
+				Render::FillRect(mModeObject.createdObjects[i].position, { 0, 144, 0 });
+			}
+
 			prevMouseState = Input::gMouseState.state;
 		}
+
+		void uExportWS() {
+			File pOutput("_dev/worldspacetest.ws", "w");
+			if (!pOutput.IsOpen())
+				return;
+			char header[] = { 'w', 'o', 'r', 'd' };
+			pOutput.Write(header, 4);
+			pOutput.Write(&mModeObject.objectCount, 1);
+			u8 strLen = 0;
+			for (u8 i = 0; i < mModeObject.objectCount;i++) {
+				//Should be 8 bytes
+				pOutput.Write(&mModeObject.createdObjects[i].position, 8);
+				strLen = (u8)SDL_strlen(mDefs[mModeObject.createdObjects[i].id].name);
+				pOutput.Write<u8>(strLen);
+				pOutput.Write(mDefs[mModeObject.createdObjects[i].id].name, strLen);
+				//pOutput.Write<u8>(0xFF);
+			}
+
+
+			pOutput.Close();
+		}
 	};
+
+	void mguiMainButtonResetClicked() {
+		reinterpret_cast<tEditor*>(dLoadedTools[0])->mModeObject.reset();
+	}
+
+	void mguiMainEnumModeOnSelect(u8 pPrev, u8 pNext) {
+		reinterpret_cast<tEditor*>(dLoadedTools[0])->mMode = pNext;
+	}
+
+	void mguiMainButtonTestClicked() {
+		reinterpret_cast<tEditor*>(dLoadedTools[0])->uExportWS();
+		ToggleTools();
+		World::LoadFromFile("_dev/worldspacetest.ws", true);
+	}
 
 #pragma endregion
 
@@ -201,7 +291,16 @@ namespace Developer {
 		}
 	}
 
+	bool dUpdate = true;
+
+	void ToggleTools() {
+		dUpdate = !dUpdate;
+	}
+
+	
+
 	void Update() {
+		if (!dUpdate) return;
 		for (u8 i = 0; i < dLoadedToolCount;i++) {
 			dLoadedTools[i]->Update();
 		}
