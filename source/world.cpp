@@ -66,8 +66,75 @@ namespace World {
 		for (u8 i = 0; i < gObjectCount;i++) {
 			//Log("Updating %d", i);
 			gObjects[i]->Tick();
+			gObjects[i]->mTransform.velocity.y += 1;
+			u8 j = 0;
+
 			gObjects[i]->mTransform.position.x += gObjects[i]->mTransform.velocity.x;
 			gObjects[i]->mTransform.position.y += gObjects[i]->mTransform.velocity.y;
+
+			rect s = gObjects[i]->mTransform.AsRect();
+			short sVelX = s.x;
+			short sVelY = s.y;
+			//short sVelX = s.x + gObjects[i]->mTransform.velocity.x;
+			//short sVelY = s.y += gObjects[i]->mTransform.velocity.y;
+			bool xAxis, yAxis;
+			for (; j < gObjectCount;j++) {
+				if (j == i) continue;
+				
+				rect r = gObjects[j]->mTransform.AsRect();
+				xAxis = r.x > s.x && r.x <= s.x + s.width;
+				yAxis = r.y > s.y && r.y <= s.y + s.height;
+				if (yAxis) {
+					//If we are moving horizontally into a wall
+					while (r.x > sVelX && r.x < sVelX + s.width) {
+						gObjects[i]->mTransform.position.x -= SIGN(gObjects[i]->mTransform.velocity.x);
+					}
+					gObjects[i]->mTransform.velocity.x = 0;
+				}
+				if (xAxis) {
+					while (r.y > sVelY && r.y < sVelY + s.height) {
+						gObjects[i]->mTransform.position.y -= SIGN(gObjects[i]->mTransform.velocity.y);
+					}
+					gObjects[i]->mTransform.velocity.y = 0;
+				}
+
+			}
+
+			for (u8 j = 0; j < gCollisionCount;j++) {
+
+				
+				CollisionBase& r = gCollision[i];
+				xAxis = r.position.x > s.x && r.position.x <= s.x + s.width;
+				yAxis = r.position.y > s.y && r.position.y <= s.y + s.height;
+				if (yAxis) {
+					//If we are moving horizontally into a wall
+					while (r.position.x > sVelX && r.position.x < sVelX + s.width) {
+						gObjects[i]->mTransform.position.x -= SIGN(gObjects[i]->mTransform.velocity.x);
+					}
+					gObjects[i]->mTransform.velocity.x = 0;
+				}
+				if (xAxis) {
+					while (r.position.y > sVelY && r.position.y < sVelY + s.height) {
+						gObjects[i]->mTransform.position.y -= SIGN(gObjects[i]->mTransform.velocity.y);
+					}
+					gObjects[i]->mTransform.velocity.y = 0;
+				}
+				xAxis = s.x > r.position.x && s.x < r.position.x + r.width;
+				yAxis = s.y > r.position.y && s.y < r.position.y + r.height;
+				if (yAxis) {
+					while (sVelX > r.position.x && sVelX < r.position.x + r.width) {
+						gObjects[i]->mTransform.position.x -= SIGN(gObjects[i]->mTransform.velocity.x);
+					}
+					gObjects[i]->mTransform.velocity.x = 0;
+				}
+				if (xAxis) {
+					while (sVelY > r.position.y && sVelY < r.position.y + r.height) {
+						gObjects[i]->mTransform.position.y -= SIGN(gObjects[i]->mTransform.velocity.y);
+					}
+					gObjects[i]->mTransform.velocity.y = 0;
+				}
+
+			}
 			//doCollisionWithEverything(gObjects[i], i);
 			//gObjects[i]->mTransform.position += gObjects[i]->mTransform.velocity;
 		}
@@ -75,7 +142,6 @@ namespace World {
 
 	void Render() {
 		if (!gActive) return;
-		Render::SetColor({ 0, 144, 0});
 		for (u8 i = 0; i < gObjectCount;i++) {
 			if (gObjects[i]->mVisual.visible) {
 				if (gObjects[i]->mVisual.texture) {
@@ -83,11 +149,17 @@ namespace World {
 						throw("Unimplemented!");
 					else Render::Texture(gObjects[i]->mVisual.texture, gObjects[i]->mTransform.AsRRect());
 				}
-				else Render::FillRect(gObjects[i]->mTransform.AsRRect());
+				else Render::FillRect(gObjects[i]->mTransform.AsRRect(), {0, 144, 0, 255});
 			}
+			Render::FillRect(gObjects[i]->mTransform.AsRRect(), { 255, 0, 0, 144 });
 		}
+		//Render collisions (debug)
 		if (true) {
-
+			Render::SetColor({ 255, 0, 0 });
+			for (u8 i = 0; i < gCollisionCount;i++) {
+				CollisionBase& c = gCollision[i];
+				Render::FillRect({ c.position.x, c.position.y, c.width, c.height });
+			}
 		}
 	}
 
@@ -104,7 +176,7 @@ namespace World {
 	}
 
 	void ResetCollision() {
-		gCollision = { 0 };
+		//gCollision = { 0 };
 		gCollisionCount = 0;
 	}
 
@@ -130,7 +202,8 @@ namespace World {
 
 
 		u8 strLen = 0;
-		for (u8 i = 0; i < readObjectCount;i++) {
+		u8 i = 0;
+		for (; i < readObjectCount;i++) {
 			temp = reinterpret_cast<RRect*>(pInput.Read(8));
 
 			strLen = pInput.Read<u8>();
@@ -153,6 +226,17 @@ namespace World {
 			AddObject(inst);
 			delete temp;
 		}
+		gCollisionCount = pInput.Read<u8>();
+		for (i = 0; i < gCollisionCount;i++) {
+			gCollision[i].position.x = pInput.Read<s16>();
+			gCollision[i].position.y = pInput.Read<s16>();
+			gCollision[i].width = pInput.Read<s16>();
+			gCollision[i].height = pInput.Read<s16>();
+			//Skip the shape byte!
+			gCollision[i].shape = (CollisionShape)pInput.Read<u8>();
+			//mModeCollision.rects[i].shape = (CollisionShape)pInput.Read<u8>();
+		}
+
 		pInput.Close();
 	}
 

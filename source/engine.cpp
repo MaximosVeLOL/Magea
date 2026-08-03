@@ -45,8 +45,10 @@ namespace Engine {
 
 		World::Update();
 		//Render::FillRect({ 200, 200, 50, 50 }, {0, 144, 0, 255});
-		if (Input::GetBindingWentDown("dev_tools_toggle"))
+		if (Input::GetBindingWentDown("dev_tools_toggle")) {
 			Developer::ToggleTools();
+			World::Reset();
+		}
 		Developer::Update();
 		Audio::Update();
 

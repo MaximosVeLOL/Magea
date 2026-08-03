@@ -51,7 +51,7 @@ endif()
 target_link_libraries(Magea
 	PUBLIC SDL3::SDL3
 	PUBLIC SDL3_mixer::SDL3_mixer
-	PUBLIC core
+	#PUBLIC core
 	PUBLIC MGUI
 )
 
